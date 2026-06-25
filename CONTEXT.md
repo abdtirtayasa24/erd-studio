@@ -22,6 +22,7 @@
 
 ### Relationship Creation
 - Drag from relationship handle on table edge → select target from modal/dropdown
+- Phase 2 implementation: drag from source table to target table, then pick source/target columns and FK actions in a modal
 
 ### Table Nodes
 - Show table name + all columns visible on canvas
@@ -31,6 +32,7 @@
 - Click empty space → deselect all
 - Double-click empty space → create new table at position
 - Relationship lines: solid=one-to-many, dashed=many-to-one, green=one-to-one
+- Clicking an edge selects the relationship for editing in the right sidebar
 
 ### Validation
 - Real-time inline for critical errors (duplicates, missing required)

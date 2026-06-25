@@ -263,9 +263,67 @@ describe('SQL Generator', () => {
         },
       });
 
-      // PostgreSQL uses double quotes
       expect(result.sql).toContain('"order"');
       expect(result.sql).toContain('"id"');
+    });
+
+    it('generates foreign key constraints and related tables scope', () => {
+      const users = createTable('users', [
+        {
+          id: 'users-id',
+          name: 'id',
+          dataType: 'integer',
+          isPrimaryKey: true,
+          isForeignKey: false,
+          isNullable: false,
+          isUnique: true,
+          isAutoIncrement: true,
+        },
+      ]);
+      const posts = createTable('posts', [
+        {
+          id: 'posts-id',
+          name: 'id',
+          dataType: 'integer',
+          isPrimaryKey: true,
+          isForeignKey: false,
+          isNullable: false,
+          isUnique: true,
+          isAutoIncrement: true,
+        },
+        {
+          id: 'posts-user-id',
+          name: 'user_id',
+          dataType: 'integer',
+          isPrimaryKey: false,
+          isForeignKey: true,
+          isNullable: false,
+          isUnique: false,
+          isAutoIncrement: false,
+        },
+      ]);
+      const relationship: Relationship = {
+        id: 'rel-1',
+        sourceTableId: posts.id,
+        sourceColumnId: 'posts-user-id',
+        targetTableId: users.id,
+        targetColumnId: 'users-id',
+        type: 'many-to-one',
+        onDelete: 'CASCADE',
+        onUpdate: 'CASCADE',
+        name: 'fk_posts_users',
+      };
+
+      const result = generateSQL(
+        { dialect: 'postgres', tables: [users, posts], relationships: [relationship] },
+        posts.id,
+        true
+      );
+
+      expect(result.sql).toContain('FOREIGN KEY');
+      expect(result.sql).toContain('REFERENCES users');
+      expect(result.sql).toContain('CREATE TABLE users');
+      expect(result.sql).toContain('CREATE TABLE posts');
     });
   });
 });

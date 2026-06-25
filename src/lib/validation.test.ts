@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateProject, validateTable } from './validation';
-import type { Project, Table, Column } from './types';
+import type { Project, Table, Column, Relationship } from './types';
 
 describe('Validation', () => {
   const createColumn = (overrides: Partial<Column> = {}): Column => ({
@@ -104,12 +104,34 @@ describe('Validation', () => {
       });
 
       const warnings = validateProject(project);
-
-      // SQL generator produces warnings for tables without PK
       const pkWarnings = warnings.filter(
         (w) => w.message.toLowerCase().includes('primary key') || w.message.includes('no primary key')
       );
       expect(pkWarnings.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('returns relationship compatibility warnings', () => {
+      const parent = createTable({
+        id: 'parent',
+        name: 'users',
+        columns: [createColumn({ id: 'u1', name: 'id', dataType: 'integer', isPrimaryKey: true, isUnique: true, isNullable: false })],
+      });
+      const child = createTable({
+        id: 'child',
+        name: 'posts',
+        columns: [createColumn({ id: 'p1', name: 'user_id', dataType: 'varchar', length: 10, isNullable: false })],
+      });
+      const relationship: Relationship = {
+        id: 'rel-1',
+        sourceTableId: 'child',
+        sourceColumnId: 'p1',
+        targetTableId: 'parent',
+        targetColumnId: 'u1',
+        type: 'many-to-one',
+      };
+
+      const warnings = validateProject(createProject({ tables: [parent, child], relationships: [relationship] }));
+      expect(warnings.some((warning) => warning.type === 'compatibility')).toBe(true);
     });
   });
 

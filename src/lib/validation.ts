@@ -171,11 +171,35 @@ function validateRelationship(
     return warnings;
   }
   
+  if (sourceColumn.dataType !== targetColumn.dataType) {
+    warnings.push({
+      type: "compatibility",
+      message: `Relationship columns '${sourceTable.name}.${sourceColumn.name}' and '${targetTable.name}.${targetColumn.name}' have incompatible data types`,
+      relationshipId: relationship.id,
+    });
+  }
+
+  if (sourceColumn.dataType === "varchar" && targetColumn.dataType === "varchar" && sourceColumn.length !== targetColumn.length) {
+    warnings.push({
+      type: "compatibility",
+      message: `VARCHAR length mismatch between '${sourceTable.name}.${sourceColumn.name}' and '${targetTable.name}.${targetColumn.name}'`,
+      relationshipId: relationship.id,
+    });
+  }
+
   // Check if target column is unique or primary
   if (!targetColumn.isPrimaryKey && !targetColumn.isUnique) {
     warnings.push({
       type: "relationship",
       message: `Target column '${targetColumn.name}' in table '${targetTable.name}' should be unique or primary key`,
+      relationshipId: relationship.id,
+    });
+  }
+
+  if (targetColumn.isNullable) {
+    warnings.push({
+      type: "relationship",
+      message: `Target column '${targetColumn.name}' in table '${targetTable.name}' is nullable`,
       relationshipId: relationship.id,
     });
   }

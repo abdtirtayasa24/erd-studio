@@ -258,7 +258,8 @@ function generateCreateTable(
 // Main SQL generation function
 export function generateSQL(
   input: GenerateSQLInput,
-  tableId?: string
+  tableId?: string,
+  includeRelatedTables = false
 ): GenerateSQLOutput {
   const { dialect, tables, relationships, options: userOptions } = input;
   const options = { ...defaultOptions, ...userOptions };
@@ -269,12 +270,20 @@ export function generateSQL(
   let relationshipsToGenerate = relationships;
   
   if (tableId) {
-    tablesToGenerate = tables.filter((t) => t.id === tableId);
-    
-    // Include relationships for this table
     relationshipsToGenerate = relationships.filter(
-      (r) => r.sourceTableId === tableId || r.targetTableId === tableId
+      (relationship) => relationship.sourceTableId === tableId || relationship.targetTableId === tableId
     );
+
+    if (includeRelatedTables) {
+      const relatedTableIds = new Set<string>([tableId]);
+      relationshipsToGenerate.forEach((relationship) => {
+        relatedTableIds.add(relationship.sourceTableId);
+        relatedTableIds.add(relationship.targetTableId);
+      });
+      tablesToGenerate = tables.filter((table) => relatedTableIds.has(table.id));
+    } else {
+      tablesToGenerate = tables.filter((table) => table.id === tableId);
+    }
   }
   
   // Sort tables by dependencies (tables without FK references first)

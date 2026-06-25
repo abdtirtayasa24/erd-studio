@@ -22,14 +22,15 @@ export default function SQLPreviewPanel() {
 
   // Determine which tables to generate SQL for
   const tableId = useMemo(() => {
-    if (sqlScope === "table" && selectedItem.type === "table") {
+    if ((sqlScope === "table" || sqlScope === "table-relationships") && selectedItem.type === "table") {
       return selectedItem.tableId;
     }
-    if (sqlScope === "table-relationships" && selectedItem.type === "table") {
-      return selectedItem.tableId;
+    if (sqlScope === "table-relationships" && selectedItem.type === "relationship") {
+      const relationship = project.relationships.find((item) => item.id === selectedItem.relationshipId);
+      return relationship?.sourceTableId;
     }
     return undefined;
-  }, [sqlScope, selectedItem]);
+  }, [project.relationships, sqlScope, selectedItem]);
 
   // Generate SQL
   const { sql, warnings } = useMemo(() => {
@@ -45,7 +46,8 @@ export default function SQLPreviewPanel() {
           postgresIdentityMode: "identity",
         },
       },
-      tableId
+      tableId,
+      sqlScope === "table-relationships"
     );
     
     // Also get validation warnings
@@ -55,7 +57,7 @@ export default function SQLPreviewPanel() {
       sql: result.sql,
       warnings: [...result.warnings, ...validationWarnings],
     };
-  }, [project, sqlDialect, tableId]);
+  }, [project, sqlDialect, sqlScope, tableId]);
 
   // Update editor when SQL changes
   useEffect(() => {
