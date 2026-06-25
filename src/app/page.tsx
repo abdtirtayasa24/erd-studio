@@ -1,3 +1,4 @@
+import AutosaveManager from "@/components/AutosaveManager";
 import ERDCanvas from "@/components/canvas/ERDCanvas";
 import RelationshipModal from "@/components/relationships/RelationshipModal";
 import LeftSidebar from "@/components/sidebar/LeftSidebar";
@@ -22,6 +23,7 @@ export default function Home() {
         </div>
       </div>
       <RelationshipModal />
+      <AutosaveManager />
     </>
   );
 }

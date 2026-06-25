@@ -5,7 +5,7 @@ import { useProjectStore } from "@/lib/store";
 import { saveProject, getAllProjects, deleteProject, exportProjectToJSON, importProjectFromJSON } from "@/lib/persistence";
 
 export default function LeftSidebar() {
-  const { project, setProject, newProject, addTable } = useProjectStore();
+  const { project, setProject, newProject, addTable, markSaved, hasUnsavedChanges } = useProjectStore();
   const [savedProjects, setSavedProjects] = useState<Array<{ id: string; name: string; updatedAt: string }>>([]);
   const [showProjectList, setShowProjectList] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -22,8 +22,9 @@ export default function LeftSidebar() {
   // Save current project
   const handleSave = useCallback(async () => {
     await saveProject(project);
+    markSaved();
     alert("Project saved!");
-  }, [project]);
+  }, [markSaved, project]);
 
   // Load a project
   const handleLoad = useCallback(async (id: string) => {
@@ -79,6 +80,7 @@ export default function LeftSidebar() {
       {/* Header */}
       <div className="p-4 border-b border-slate-200 dark:border-slate-700">
         <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">ERD Studio</h1>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}</p>
       </div>
 
       {/* Project actions */}

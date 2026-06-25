@@ -17,7 +17,8 @@ export type LogicalDataType =
   | "timestamp"
   | "time"
   | "uuid"
-  | "json";
+  | "json"
+  | "custom";
 
 // Project settings
 export type ProjectSettings = {
@@ -34,6 +35,7 @@ export type Column = {
   id: string;
   name: string;
   dataType: LogicalDataType;
+  customDataType?: string;
   length?: number;
   precision?: number;
   scale?: number;

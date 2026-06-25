@@ -1,13 +1,14 @@
 import { create } from "zustand";
 import { v4 as uuidv4 } from "uuid";
 import type {
-  Project,
-  Table,
-  Column,
-  Relationship,
-  ProjectSettings,
   CanvasSelection,
+  Column,
+  Index,
+  Project,
+  ProjectSettings,
+  Relationship,
   SQLDialect,
+  Table,
 } from "@/lib/types";
 
 const defaultSettings: ProjectSettings = {
@@ -52,6 +53,7 @@ const createDefaultTable = (position: { x: number; y: number }): Table => {
         isAutoIncrement: true,
       },
     ],
+    indexes: [],
     createdAt: now,
     updatedAt: now,
   };
@@ -80,15 +82,16 @@ type ProjectState = {
   selectedItem: CanvasSelection;
   canvasZoom: number;
   canvasPan: { x: number; y: number };
-
   leftSidebarOpen: boolean;
   rightSidebarOpen: boolean;
   sqlPanelOpen: boolean;
   sqlDialect: SQLDialect;
   sqlScope: "full" | "table" | "table-relationships";
   pendingRelationship: PendingRelationship | null;
+  hasUnsavedChanges: boolean;
 
   setProject: (project: Project) => void;
+  markSaved: () => void;
   newProject: () => void;
   updateProjectName: (name: string) => void;
   updateProjectSettings: (settings: Partial<ProjectSettings>) => void;
@@ -103,6 +106,10 @@ type ProjectState = {
   updateColumn: (tableId: string, columnId: string, updates: Partial<Column>) => void;
   deleteColumn: (tableId: string, columnId: string) => void;
   reorderColumns: (tableId: string, fromIndex: number, toIndex: number) => void;
+
+  addIndex: (tableId: string) => void;
+  updateIndex: (tableId: string, indexId: string, updates: Partial<Index>) => void;
+  deleteIndex: (tableId: string, indexId: string) => void;
 
   addRelationship: (relationship: Omit<Relationship, "id">) => void;
   updateRelationship: (relationshipId: string, updates: Partial<Relationship>) => void;
@@ -131,17 +138,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   sqlDialect: "postgres",
   sqlScope: "full",
   pendingRelationship: null,
+  hasUnsavedChanges: false,
 
-  setProject: (project) => set({ project: syncForeignKeyFlags(project) }),
-  newProject: () => set({ project: createDefaultProject(), selectedItem: { type: "none" }, pendingRelationship: null }),
+  setProject: (project) => set({ project: syncForeignKeyFlags(project), hasUnsavedChanges: false }),
+  markSaved: () => set({ hasUnsavedChanges: false }),
+  newProject: () => set({ project: createDefaultProject(), selectedItem: { type: "none" }, pendingRelationship: null, hasUnsavedChanges: true }),
 
   updateProjectName: (name) =>
     set((state) => ({
-      project: {
-        ...state.project,
-        name,
-        updatedAt: new Date().toISOString(),
-      },
+      project: { ...state.project, name, updatedAt: new Date().toISOString() },
+      hasUnsavedChanges: true,
     })),
 
   updateProjectSettings: (newSettings) =>
@@ -151,6 +157,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         settings: { ...state.project.settings, ...newSettings },
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
     })),
 
   addTable: (position) => {
@@ -162,6 +169,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         updatedAt: new Date().toISOString(),
       },
       selectedItem: { type: "table", tableId: newTable.id },
+      hasUnsavedChanges: true,
     }));
   },
 
@@ -174,24 +182,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         ),
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
     })),
 
   deleteTable: (tableId) =>
-    set((state) => {
-      const nextProject = syncForeignKeyFlags({
+    set((state) => ({
+      project: syncForeignKeyFlags({
         ...state.project,
         tables: state.project.tables.filter((table) => table.id !== tableId),
         relationships: state.project.relationships.filter(
           (relationship) => relationship.sourceTableId !== tableId && relationship.targetTableId !== tableId
         ),
         updatedAt: new Date().toISOString(),
-      });
-
-      return {
-        project: nextProject,
-        selectedItem: { type: "none" },
-      };
-    }),
+      }),
+      selectedItem: { type: "none" },
+      hasUnsavedChanges: true,
+    })),
 
   duplicateTable: (tableId) => {
     const state = get();
@@ -205,6 +211,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       name: `${table.name}_copy`,
       position: { x: table.position.x + 50, y: table.position.y + 50 },
       columns: table.columns.map((column) => ({ ...column, id: uuidv4(), isForeignKey: false })),
+      indexes: [],
       createdAt: now,
       updatedAt: now,
     };
@@ -215,6 +222,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         tables: [...current.project.tables, newTable],
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
     }));
   },
 
@@ -224,6 +232,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         ...state.project,
         tables: state.project.tables.map((table) => (table.id === tableId ? { ...table, position } : table)),
       },
+      hasUnsavedChanges: true,
     })),
 
   addColumn: (tableId) => {
@@ -243,12 +252,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       project: {
         ...state.project,
         tables: state.project.tables.map((table) =>
-          table.id === tableId
-            ? { ...table, columns: [...table.columns, newColumn], updatedAt: new Date().toISOString() }
-            : table
+          table.id === tableId ? { ...table, columns: [...table.columns, newColumn], updatedAt: new Date().toISOString() } : table
         ),
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
     }));
   },
 
@@ -267,17 +275,22 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         ),
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
     })),
 
   deleteColumn: (tableId, columnId) =>
-    set((state) => {
-      const nextProject = syncForeignKeyFlags({
+    set((state) => ({
+      project: syncForeignKeyFlags({
         ...state.project,
         tables: state.project.tables.map((table) =>
           table.id === tableId
             ? {
                 ...table,
                 columns: table.columns.filter((column) => column.id !== columnId),
+                indexes: (table.indexes ?? []).map((index) => ({
+                  ...index,
+                  columnIds: index.columnIds.filter((id) => id !== columnId),
+                })).filter((index) => index.columnIds.length > 0),
                 updatedAt: new Date().toISOString(),
               }
             : table
@@ -286,10 +299,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
           (relationship) => relationship.sourceColumnId !== columnId && relationship.targetColumnId !== columnId
         ),
         updatedAt: new Date().toISOString(),
-      });
-
-      return { project: nextProject };
-    }),
+      }),
+      hasUnsavedChanges: true,
+    })),
 
   reorderColumns: (tableId, fromIndex, toIndex) =>
     set((state) => ({
@@ -304,48 +316,104 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         }),
         updatedAt: new Date().toISOString(),
       },
+      hasUnsavedChanges: true,
+    })),
+
+  addIndex: (tableId) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tables: state.project.tables.map((table) =>
+          table.id === tableId
+            ? {
+                ...table,
+                indexes: [
+                  ...(table.indexes ?? []),
+                  {
+                    id: uuidv4(),
+                    name: `idx_${table.name}_${table.columns[0]?.name ?? "column"}`,
+                    columnIds: table.columns[0] ? [table.columns[0].id] : [],
+                    isUnique: false,
+                  },
+                ],
+                updatedAt: new Date().toISOString(),
+              }
+            : table
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      hasUnsavedChanges: true,
+    })),
+
+  updateIndex: (tableId, indexId, updates) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tables: state.project.tables.map((table) =>
+          table.id === tableId
+            ? {
+                ...table,
+                indexes: (table.indexes ?? []).map((index) => (index.id === indexId ? { ...index, ...updates } : index)),
+                updatedAt: new Date().toISOString(),
+              }
+            : table
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      hasUnsavedChanges: true,
+    })),
+
+  deleteIndex: (tableId, indexId) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        tables: state.project.tables.map((table) =>
+          table.id === tableId
+            ? {
+                ...table,
+                indexes: (table.indexes ?? []).filter((index) => index.id !== indexId),
+                updatedAt: new Date().toISOString(),
+              }
+            : table
+        ),
+        updatedAt: new Date().toISOString(),
+      },
+      hasUnsavedChanges: true,
     })),
 
   addRelationship: (relationship) =>
-    set((state) => {
-      const nextProject = syncForeignKeyFlags({
+    set((state) => ({
+      project: syncForeignKeyFlags({
         ...state.project,
         relationships: [...state.project.relationships, { ...relationship, id: uuidv4() }],
         updatedAt: new Date().toISOString(),
-      });
-
-      return {
-        project: nextProject,
-        pendingRelationship: null,
-      };
-    }),
+      }),
+      pendingRelationship: null,
+      hasUnsavedChanges: true,
+    })),
 
   updateRelationship: (relationshipId, updates) =>
-    set((state) => {
-      const nextProject = syncForeignKeyFlags({
+    set((state) => ({
+      project: syncForeignKeyFlags({
         ...state.project,
         relationships: state.project.relationships.map((relationship) =>
           relationship.id === relationshipId ? { ...relationship, ...updates } : relationship
         ),
         updatedAt: new Date().toISOString(),
-      });
-
-      return { project: nextProject };
-    }),
+      }),
+      hasUnsavedChanges: true,
+    })),
 
   deleteRelationship: (relationshipId) =>
-    set((state) => {
-      const nextProject = syncForeignKeyFlags({
+    set((state) => ({
+      project: syncForeignKeyFlags({
         ...state.project,
         relationships: state.project.relationships.filter((relationship) => relationship.id !== relationshipId),
         updatedAt: new Date().toISOString(),
-      });
-
-      return {
-        project: nextProject,
-        selectedItem: state.selectedItem.relationshipId === relationshipId ? { type: "none" } : state.selectedItem,
-      };
-    }),
+      }),
+      selectedItem: state.selectedItem.relationshipId === relationshipId ? { type: "none" } : state.selectedItem,
+      hasUnsavedChanges: true,
+    })),
 
   openRelationshipModal: (sourceTableId, targetTableId) => set({ pendingRelationship: { sourceTableId, targetTableId } }),
   closeRelationshipModal: () => set({ pendingRelationship: null }),

@@ -99,7 +99,7 @@ function validateColumn(column: Column, table: Table): SQLWarning[] {
   const validTypes = [
     "integer", "bigint", "smallint", "decimal", "float", "double",
     "boolean", "varchar", "text", "date", "datetime", "timestamp", "time",
-    "uuid", "json",
+    "uuid", "json", "custom",
   ];
   if (!validTypes.includes(column.dataType)) {
     warnings.push({
@@ -110,6 +110,15 @@ function validateColumn(column: Column, table: Table): SQLWarning[] {
     });
   }
   
+  if (column.dataType === "custom" && (!column.customDataType || column.customDataType.trim() === "")) {
+    warnings.push({
+      type: "validation",
+      message: "Custom data type requires a SQL type name",
+      tableId: table.id,
+      columnId: column.id,
+    });
+  }
+
   // Check auto-increment on non-integer
   if (column.isAutoIncrement && !["integer", "bigint", "smallint"].includes(column.dataType)) {
     warnings.push({

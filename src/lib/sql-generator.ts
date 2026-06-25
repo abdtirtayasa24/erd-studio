@@ -37,6 +37,7 @@ const dataTypeMap: Record<SQLDialect, Record<LogicalDataType, string>> = {
     time: "TIME",
     uuid: "CHAR(36)",
     json: "JSON",
+    custom: "",
   },
   postgres: {
     integer: "INTEGER",
@@ -54,12 +55,13 @@ const dataTypeMap: Record<SQLDialect, Record<LogicalDataType, string>> = {
     time: "TIME",
     uuid: "UUID",
     json: "JSONB",
+    custom: "",
   },
 };
 
 // Get SQL type for a column
-function getSQLType(column: { dataType: LogicalDataType; length?: number; precision?: number; scale?: number }, dialect: SQLDialect): string {
-  const baseType = dataTypeMap[dialect][column.dataType];
+function getSQLType(column: { dataType: LogicalDataType; customDataType?: string; length?: number; precision?: number; scale?: number }, dialect: SQLDialect): string {
+  const baseType = column.dataType === "custom" ? (column.customDataType || "TEXT") : dataTypeMap[dialect][column.dataType];
   
   // Handle varchar with length
   if (column.dataType === "varchar" && column.length) {
@@ -159,6 +161,18 @@ function generateUniqueConstraints(table: Table, options: SQLGenerationOptions, 
       constraints.push(`UNIQUE (${quoteIdentifier(column.name, options, dialect)})`);
     }
   });
+
+  (table.indexes ?? []).forEach((index) => {
+    if (!index.isUnique || index.columnIds.length === 0) return;
+    const columnNames = index.columnIds
+      .map((columnId) => table.columns.find((column) => column.id === columnId))
+      .filter(Boolean)
+      .map((column) => quoteIdentifier(column!.name, options, dialect))
+      .join(", ");
+    if (columnNames) {
+      constraints.push(`CONSTRAINT ${quoteIdentifier(index.name, options, dialect)} UNIQUE (${columnNames})`);
+    }
+  });
   
   return constraints;
 }
@@ -207,6 +221,22 @@ function generateForeignKeyConstraints(
   return constraints;
 }
 
+function generateIndexes(table: Table, options: SQLGenerationOptions, dialect: SQLDialect): string[] {
+  return (table.indexes ?? [])
+    .filter((index) => !index.isUnique && index.columnIds.length > 0)
+    .map((index) => {
+      const columnNames = index.columnIds
+        .map((columnId) => table.columns.find((column) => column.id === columnId))
+        .filter(Boolean)
+        .map((column) => quoteIdentifier(column!.name, options, dialect))
+        .join(", ");
+      return columnNames
+        ? `CREATE INDEX ${quoteIdentifier(index.name, options, dialect)} ON ${quoteIdentifier(table.name, options, dialect)} (${columnNames});`
+        : "";
+    })
+    .filter(Boolean);
+}
+
 // Generate CREATE TABLE statement
 function generateCreateTable(
   table: Table,
@@ -251,6 +281,13 @@ function generateCreateTable(
   }
   
   parts.push(";");
+
+  if (options.includeIndexes) {
+    const indexStatements = generateIndexes(table, options, dialect);
+    if (indexStatements.length > 0) {
+      parts.push(...indexStatements);
+    }
+  }
   
   return parts.join("\n");
 }

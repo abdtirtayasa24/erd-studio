@@ -43,10 +43,12 @@
 - New table → auto-add `id` column (INTEGER, PK, auto-increment)
 - New relationship → CASCADE for both ON DELETE and ON UPDATE
 - Project settings → postgres, snake_case, no quotes, no DROP, comments=true
+- Tables can define manual indexes; unique indexes become UNIQUE constraints in SQL
 
 ### Auto-save
 - Debounced 2-3 seconds after last edit
 - Warn on close with unsaved changes
+- Phase 3A implementation writes to IndexedDB automatically and keeps manual save/export/load actions
 
 ## Terms
 
@@ -54,5 +56,5 @@
 |------|------------|
 | Project | Container for tables, relationships, settings |
 | Table | Database table with columns, position on canvas |
-| Column | Table field with type, constraints |
+| Column | Table field with logical type or custom SQL type, plus constraints |
 | Relationship | FK link between tables with cardinality |
