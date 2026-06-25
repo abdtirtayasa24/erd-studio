@@ -33,6 +33,7 @@
 - Double-click empty space → create new table at position
 - Relationship lines: solid=one-to-many, dashed=many-to-one, green=one-to-one
 - Clicking an edge selects the relationship for editing in the right sidebar
+- Undo/redo is snapshot-based across project mutations
 
 ### Validation
 - Real-time inline for critical errors (duplicates, missing required)
@@ -49,6 +50,7 @@
 - Debounced 2-3 seconds after last edit
 - Warn on close with unsaved changes
 - Phase 3A implementation writes to IndexedDB automatically and keeps manual save/export/load actions
+- Keyboard shortcuts: Save = Ctrl/Cmd+S, Undo = Ctrl/Cmd+Z, Redo = Ctrl/Cmd+Shift+Z, Delete removes current selection, Escape clears selection
 
 ## Terms
 

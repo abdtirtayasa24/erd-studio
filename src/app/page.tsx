@@ -1,5 +1,6 @@
 import AutosaveManager from "@/components/AutosaveManager";
 import ERDCanvas from "@/components/canvas/ERDCanvas";
+import KeyboardShortcuts from "@/components/KeyboardShortcuts";
 import RelationshipModal from "@/components/relationships/RelationshipModal";
 import LeftSidebar from "@/components/sidebar/LeftSidebar";
 import RightSidebar from "@/components/sidebar/RightSidebar";
@@ -24,6 +25,7 @@ export default function Home() {
       </div>
       <RelationshipModal />
       <AutosaveManager />
+      <KeyboardShortcuts />
     </>
   );
 }

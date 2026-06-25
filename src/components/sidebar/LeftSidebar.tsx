@@ -5,7 +5,7 @@ import { useProjectStore } from "@/lib/store";
 import { saveProject, getAllProjects, deleteProject, exportProjectToJSON, importProjectFromJSON } from "@/lib/persistence";
 
 export default function LeftSidebar() {
-  const { project, setProject, newProject, addTable, markSaved, hasUnsavedChanges } = useProjectStore();
+  const { project, setProject, newProject, addTable, markSaved, hasUnsavedChanges, undo, redo, historyPast, historyFuture, setSelection } = useProjectStore();
   const [savedProjects, setSavedProjects] = useState<Array<{ id: string; name: string; updatedAt: string }>>([]);
   const [showProjectList, setShowProjectList] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -92,19 +92,37 @@ export default function LeftSidebar() {
           + New Project
         </button>
         
-        <button
-          onClick={handleSave}
-          className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-        >
-          💾 Save Project
-        </button>
-        
-        <button
-          onClick={loadProjects}
-          className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
-        >
-          📂 Load Project
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handleSave}
+            className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+          >
+            💾 Save
+          </button>
+          <button
+            onClick={loadProjects}
+            className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
+          >
+            📂 Load
+          </button>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            onClick={undo}
+            disabled={historyPast.length === 0}
+            className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50"
+          >
+            Undo
+          </button>
+          <button
+            onClick={redo}
+            disabled={historyFuture.length === 0}
+            className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-50"
+          >
+            Redo
+          </button>
+        </div>
         
         <div className="flex gap-2">
           <button
@@ -138,6 +156,7 @@ export default function LeftSidebar() {
           {project.tables.map((table) => (
             <div
               key={table.id}
+              onClick={() => setSelection({ type: "table", tableId: table.id })}
               className="px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
             >
               <div className="font-medium text-slate-700 dark:text-slate-200">{table.name}</div>

@@ -148,6 +148,7 @@ export default function RightSidebar() {
           <div>
             <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Name</label>
             <input
+              aria-label="Table Name"
               type="text"
               value={selectedTable.name}
               onChange={(event) => updateTable(selectedTable.id, { name: event.target.value })}
